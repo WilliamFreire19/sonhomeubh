@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, Trash2, ShoppingBag, MessageCircle } from 'lucide-react';
+import { X, Trash2, ShoppingBag, MessageCircle, User } from 'lucide-react';
 import { CartItem } from '../types';
 import { WHATSAPP_NUMBER } from '../constants';
 
@@ -14,18 +14,51 @@ interface CartModalProps {
 const CartModal: React.FC<CartModalProps> = ({ isOpen, onClose, cart, onRemove, onUpdateQuantity }) => {
   if (!isOpen) return null;
 
-  const total = cart.reduce((acc, item) => acc + (item.price * item.quantity), 0);
+  // Final Price for item is already total batch price for stepper items, so we just multiply by quantity (which is batch count, usually 1)
+  const total = cart.reduce((acc, item) => acc + (item.finalPrice * item.quantity), 0);
 
   const handleCheckout = () => {
     if (cart.length === 0) return;
 
     let message = `Olá! Gostaria de fazer um pedido na *Sonho Meu Confeitaria*:\n\n`;
     
-    cart.forEach(item => {
-      message += `▪️ ${item.quantity}x ${item.name} - R$ ${(item.price * item.quantity).toFixed(2)}\n`;
+    cart.forEach((item, index) => {
+      // Calculate total units if stepper
+      const flavorCount = item.selectedOptions?.flavors ? 
+        item.selectedOptions.flavors.reduce((acc, f) => acc + f.quantity, 0) : 0;
+      
+      const header = item.selectedOptions?.flavors ? 
+        `${item.name} (Total: ${flavorCount} un)` : 
+        `${item.quantity}x ${item.name}`;
+
+      message += `*Item ${index + 1}:* ${header} - R$ ${(item.finalPrice * item.quantity).toFixed(2)}\n`;
+      
+      if (item.selectedOptions) {
+        if (item.selectedOptions.clientName) {
+           message += `    Cliente: ${item.selectedOptions.clientName}\n`;
+        }
+        if (item.selectedOptions.packaging) {
+           message += `    Embalagem: ${item.selectedOptions.packaging.label}\n`;
+        }
+        if (item.selectedOptions.massa) {
+           message += `    Massa: ${item.selectedOptions.massa}\n`;
+        }
+        if (item.selectedOptions.recheio) {
+           message += `    Recheio: ${item.selectedOptions.recheio}\n`;
+        }
+        if (item.selectedOptions.flavors) {
+           item.selectedOptions.flavors.forEach(f => {
+              message += `   - ${f.quantity}x ${f.name}\n`;
+           });
+        }
+        if (item.selectedOptions.note) {
+           message += `    Detalhes: ${item.selectedOptions.note}\n`;
+        }
+      }
+      message += `\n`;
     });
 
-    message += `\n*Total: R$ ${total.toFixed(2)}*`;
+    message += `*Total Geral: R$ ${total.toFixed(2)}*`;
     message += `\n\nAguardo confirmação para pagamento do sinal.`;
 
     const url = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
@@ -74,9 +107,43 @@ const CartModal: React.FC<CartModalProps> = ({ isOpen, onClose, cart, onRemove, 
                 />
                 <div className="flex-1">
                   <h3 className="font-heading font-semibold text-coffee text-sm">{item.name}</h3>
-                  <p className="text-coffee-light text-sm">R$ {item.price.toFixed(2)}</p>
+                  
+                  {/* Selected Options Display */}
+                  {item.selectedOptions && (
+                    <div className="text-xs text-coffee/70 mb-1 mt-1 space-y-0.5 border-l-2 border-pastel-pink pl-2">
+                       {item.selectedOptions.clientName && (
+                        <p className="font-bold flex items-center gap-1 text-coffee">
+                           <User size={10} /> {item.selectedOptions.clientName}
+                        </p>
+                      )}
+                      {item.selectedOptions.packaging && (
+                        <p className="font-semibold text-coffee-light">
+                           Embalagem: {item.selectedOptions.packaging.label}
+                        </p>
+                      )}
+                      
+                      {/* Flavor Breakdown */}
+                      {item.selectedOptions.flavors && (
+                        <div className="space-y-0.5 mt-1">
+                          {item.selectedOptions.flavors.map(f => (
+                            <p key={f.name}>• {f.quantity}x {f.name}</p>
+                          ))}
+                        </div>
+                      )}
+
+                      {item.selectedOptions.massa && <p>Massa: {item.selectedOptions.massa}</p>}
+                      {item.selectedOptions.recheio && <p>Recheio: {item.selectedOptions.recheio}</p>}
+                      {item.selectedOptions.note && <p className="italic">"{item.selectedOptions.note}"</p>}
+                    </div>
+                  )}
+
+                  <p className="text-coffee-light text-sm font-bold mt-1">R$ {item.finalPrice.toFixed(2)}</p>
                   
                   <div className="flex items-center justify-between mt-2">
+                    {/* Only allow quantity update if NOT a flavor-stepper complex object, or implement complex scaling logic. 
+                        For now, treating stepper objects as unique batches (qty 1).
+                        Simple items (Kits/Cakes) can use quantity.
+                     */}
                     <div className="flex items-center gap-3 bg-cream rounded-full px-2 py-1 border border-coffee/10">
                       <button 
                         onClick={() => onUpdateQuantity(item.id, -1)}

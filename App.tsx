@@ -1,16 +1,21 @@
 import React, { useState, useMemo } from 'react';
-import { ShoppingBag, Instagram, Phone, Info, Star } from 'lucide-react';
+import { ShoppingBag, Instagram, Phone, Star, Clock, AlertCircle, CreditCard, Truck, ChevronDown, ChevronUp } from 'lucide-react';
 import { PRODUCTS, CATEGORIES } from './constants';
-import { Product, CartItem, Category } from './types';
+import { Product, CartItem, Category, ProductOptions } from './types';
 import CartModal from './components/CartModal';
-import InfoModal from './components/InfoModal';
 import ProductCard from './components/ProductCard';
+import ProductOptionsModal from './components/ProductOptionsModal';
+import Hero from './components/Hero';
 
 export default function App() {
   const [selectedCategory, setSelectedCategory] = useState<Category>('Todos');
+  const [isCategoryDropdownOpen, setIsCategoryDropdownOpen] = useState(false);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
-  const [isInfoOpen, setIsInfoOpen] = useState(false);
+  
+  // Customization Modal State
+  const [isOptionsModalOpen, setIsOptionsModalOpen] = useState(false);
+  const [productToCustomize, setProductToCustomize] = useState<Product | null>(null);
 
   // Derived state
   const totalItems = cart.reduce((acc, item) => acc + item.quantity, 0);
@@ -21,15 +26,37 @@ export default function App() {
   }, [selectedCategory]);
 
   // Handlers
-  const addToCart = (product: Product) => {
+  const handleProductClick = (product: Product) => {
+    // Now always opens modal as per requirement
+    setProductToCustomize(product);
+    setIsOptionsModalOpen(true);
+  };
+
+  const addToCart = (product: Product, options: ProductOptions, finalPrice: number) => {
     setCart(prev => {
-      const existing = prev.find(item => item.id === product.id);
+      // Create a unique ID including all options
+      // For stepper items, we include the breakdown string in the ID to separate different flavor combos
+      const flavorStr = options.flavors 
+        ? JSON.stringify(options.flavors.sort((a,b) => a.name.localeCompare(b.name))) 
+        : '';
+
+      const cartItemId = `${product.id}-${options.clientName}-${options.massa || ''}-${options.recheio || ''}-${options.packaging?.label || ''}-${options.note || ''}-${flavorStr}`;
+
+      const existing = prev.find(item => item.id === cartItemId);
+      
       if (existing) {
         return prev.map(item => 
-          item.id === product.id ? { ...item, quantity: item.quantity + 1 } : item
+          item.id === cartItemId ? { ...item, quantity: item.quantity + 1 } : item
         );
       }
-      return [...prev, { ...product, quantity: 1 }];
+      
+      return [...prev, { 
+        ...product, 
+        id: cartItemId, 
+        quantity: 1,
+        selectedOptions: options,
+        finalPrice: finalPrice
+      }];
     });
     setIsCartOpen(true);
   };
@@ -48,6 +75,11 @@ export default function App() {
         return item;
       });
     });
+  };
+
+  const handleCategorySelect = (cat: Category) => {
+    setSelectedCategory(cat);
+    setIsCategoryDropdownOpen(false);
   };
 
   return (
@@ -88,44 +120,99 @@ export default function App() {
         </div>
       </header>
 
-      {/* --- INFO BANNER --- */}
-      <div className="bg-coffee text-white py-2 px-4 text-center">
-        <button 
-          onClick={() => setIsInfoOpen(true)}
-          className="text-xs md:text-sm font-heading tracking-wide flex items-center justify-center gap-2 hover:text-pastel-pink transition-colors mx-auto"
-        >
-          <Info size={16} />
-          LEIA ANTES DE PEDIR: Como Encomendar & Regras
-        </button>
-      </div>
+      {/* --- HERO --- */}
+      <Hero />
 
-      {/* --- CATEGORY NAV --- */}
-      <nav className="sticky top-[73px] z-30 bg-cream py-4 border-b border-coffee/5 shadow-sm">
-        <div className="max-w-6xl mx-auto overflow-x-auto hide-scroll px-4">
-          <div className="flex gap-3 min-w-max">
-            {CATEGORIES.map(cat => (
-              <button
-                key={cat}
-                onClick={() => setSelectedCategory(cat)}
-                className={`
-                  px-5 py-2 rounded-full text-sm font-heading font-medium transition-all duration-300
-                  ${selectedCategory === cat 
-                    ? 'bg-coffee text-white shadow-md transform scale-105' 
-                    : 'bg-white text-coffee border border-coffee/10 hover:border-coffee/30 hover:bg-gray-50'
-                  }
-                `}
-              >
-                {cat}
-              </button>
-            ))}
+      {/* --- STATIC RULES SECTION --- */}
+      <div className="bg-white border-b border-coffee/5 py-8 px-4">
+        <div className="max-w-6xl mx-auto">
+          <h3 className="font-heading font-bold text-center text-coffee mb-6 flex items-center justify-center gap-2">
+             INFORMAÇÕES IMPORTANTES
+          </h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 text-sm text-coffee">
+            
+            <div className="flex items-center gap-4 bg-cream p-4 rounded-lg border border-coffee/5">
+              <div className="bg-pastel-pink/30 p-2 rounded-full text-coffee">
+                <Clock size={20} />
+              </div>
+              <p>Pedidos com min. <span className="font-bold">24h de antecedência</span>.</p>
+            </div>
+
+            <div className="flex items-center gap-4 bg-cream p-4 rounded-lg border border-coffee/5">
+               <div className="bg-pastel-pink/30 p-2 rounded-full text-coffee">
+                <CreditCard size={20} />
+              </div>
+              <p>Confirmação mediante <span className="font-bold">50% de sinal</span>.</p>
+            </div>
+
+            <div className="flex items-center gap-4 bg-cream p-4 rounded-lg border border-coffee/5">
+               <div className="bg-pastel-pink/30 p-2 rounded-full text-coffee">
+                <AlertCircle size={20} />
+              </div>
+              <p>Cancelamento até <span className="font-bold">3 dias antes</span>.</p>
+            </div>
+
+            <div className="flex items-center gap-4 bg-cream p-4 rounded-lg border border-coffee/5">
+               <div className="bg-pastel-pink/30 p-2 rounded-full text-coffee">
+                <Truck size={20} />
+              </div>
+              <p>Entregas via <span className="font-bold">Uber Flash (Carro)</span> por conta do cliente.</p>
+            </div>
+
           </div>
         </div>
-      </nav>
+      </div>
+
+      {/* --- CATEGORY DROPDOWN FILTER (Updated Style) --- */}
+      <div className="sticky top-[73px] z-30 bg-cream py-4 border-b border-coffee/5 shadow-sm">
+        <div className="max-w-6xl mx-auto px-4 flex justify-center">
+          <div className="relative">
+            <button
+              onClick={() => setIsCategoryDropdownOpen(!isCategoryDropdownOpen)}
+              className="flex items-center gap-3 bg-white hover:bg-gray-50 text-coffee border border-coffee/20 font-heading font-bold px-8 py-3 rounded-full transition-all duration-300 shadow-sm min-w-[200px] justify-between"
+            >
+              <span>{selectedCategory}</span>
+              {isCategoryDropdownOpen ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
+            </button>
+
+            {/* Dropdown Menu */}
+            {isCategoryDropdownOpen && (
+              <>
+                {/* Invisible backdrop to close on click outside */}
+                <div 
+                  className="fixed inset-0 z-20 cursor-default"
+                  onClick={() => setIsCategoryDropdownOpen(false)}
+                ></div>
+                
+                <div className="absolute top-full mt-2 left-1/2 -translate-x-1/2 w-72 bg-white rounded-2xl shadow-xl border border-coffee/10 z-30 overflow-hidden animate-fade-in">
+                  <div className="max-h-[60vh] overflow-y-auto p-2 space-y-1">
+                    {CATEGORIES.map(cat => (
+                      <button
+                        key={cat}
+                        onClick={() => handleCategorySelect(cat)}
+                        className={`
+                          w-full text-left px-4 py-3 rounded-xl text-sm font-heading font-medium transition-colors
+                          ${selectedCategory === cat 
+                            ? 'bg-coffee text-white' 
+                            : 'text-coffee hover:bg-cream'
+                          }
+                        `}
+                      >
+                        {cat}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
 
       {/* --- MAIN CONTENT --- */}
       <main className="max-w-6xl mx-auto px-4 py-8">
         
-        {/* Category Title */}
+        {/* Category Title Display */}
         <div className="mb-8 flex items-center gap-4">
           <div className="h-px bg-coffee/20 flex-1"></div>
           <h2 className="font-script text-4xl text-coffee text-center">{selectedCategory}</h2>
@@ -138,7 +225,7 @@ export default function App() {
             <ProductCard 
               key={product.id} 
               product={product} 
-              onAdd={addToCart} 
+              onAdd={handleProductClick} 
             />
           ))}
         </div>
@@ -188,9 +275,11 @@ export default function App() {
         onUpdateQuantity={updateQuantity}
       />
 
-      <InfoModal 
-        isOpen={isInfoOpen} 
-        onClose={() => setIsInfoOpen(false)} 
+      <ProductOptionsModal
+        isOpen={isOptionsModalOpen}
+        onClose={() => setIsOptionsModalOpen(false)}
+        product={productToCustomize}
+        onConfirm={addToCart}
       />
     </div>
   );
