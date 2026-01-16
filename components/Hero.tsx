@@ -10,17 +10,16 @@ const Hero: React.FC = () => {
           alt="Banner Confeitaria"
           className="w-full h-full object-cover"
         />
-        <div className="absolute inset-0 bg-black/40"></div>
       </div>
 
       {/* Content */}
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-4">
         <div className="animate-fade-in-up">
-          <h2 className="font-script text-5xl md:text-7xl text-white mb-2 drop-shadow-md">
+          <h2 className="font-script text-5xl md:text-7xl text-coffee mb-2 drop-shadow-md">
             Sonho Meu Confeitaria
           </h2>
           <div className="h-1 w-24 bg-pastel-pink mx-auto mb-4 rounded-full"></div>
-          <p className="font-heading text-lg md:text-2xl text-cream/90 tracking-wider uppercase">
+          <p className="font-heading text-lg md:text-2xl text-coffee/90 tracking-wider uppercase">
             Transformando açúcar em afeto
           </p>
         </div>
