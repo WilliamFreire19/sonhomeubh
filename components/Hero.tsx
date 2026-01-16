@@ -5,9 +5,9 @@ const Hero: React.FC = () => {
     <div className="relative w-full h-[300px] md:h-[400px] overflow-hidden">
       {/* Background Image */}
       <div className="absolute inset-0">
-        <img 
-          src="https://placehold.co/1200x400/8B5A2B/FFFFFF?text=Confeitaria+Artesanal" 
-          alt="Banner Confeitaria" 
+        <img
+          src="/assets/heroimg.png"
+          alt="Banner Confeitaria"
           className="w-full h-full object-cover"
         />
         <div className="absolute inset-0 bg-black/40"></div>
